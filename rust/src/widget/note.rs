@@ -54,7 +54,7 @@ fn advance(window: Handle) {
 }
 
 impl App {
-    #[cfg(test)]
+    #[cfg(all(test, window_tests))]
     pub(crate) fn note_window(&self) -> Option<Handle> { self.note.as_ref().map(|note| note.window) }
 
     pub(crate) fn draw_note(&self, canvas: &Canvas) {

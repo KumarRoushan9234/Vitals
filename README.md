@@ -90,7 +90,7 @@ For the C# one there is nothing to download: Windows already ships the compiler.
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Quit Vitals first. The C# app lives in `src`, the Rust one in `rust`, the installer in `installer`. The same script runs the tests for both, without showing any windows.
+Quit Vitals first. The C# app lives in `src`, the Rust one in `rust`, the installer in `installer`.
 
 ## How it works
 

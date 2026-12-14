@@ -1,4 +1,4 @@
-﻿# Builds Vitals and its installer with the compiler that ships with Windows, then runs the tests.
+﻿# Builds Vitals and its installer with the compiler that ships with Windows, then runs the tests if they are here.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -24,6 +24,9 @@ if (Test-Path $cargo) {
     & $csc $common /optimize /target:winexe /win32icon:assets\vitals.ico /resource:rust\target\release\vitals.exe,Vitals.exe /resource:assets\vitals.png,vitals.png /out:dist\VitalsRustSetup.exe installer\*.cs
     if ($LASTEXITCODE) { throw 'Rust installer build failed' }
 }
+
+# The tests are not part of the published source.
+if (-not (Test-Path tests)) { return }
 
 $logic = 'src\Sensors.cs', 'src\Pdh.cs', 'src\Gpu.cs', 'src\Placement.cs', 'src\Look.cs', 'src\Ranking.cs', 'src\Processes.cs', 'src\SystemInfo.cs', 'installer\Choice.cs'
 & $csc $common /out:bin\Tests.exe $logic tests\Tests.cs

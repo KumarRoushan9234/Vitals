@@ -3,3 +3,9 @@ dist/
 rust/target/
 CLAUDE.md
 .claude/
+
+# Kept on this computer only
+tests/
+rust/src/panel/tests.rs
+rust/examples/
+docs/PRD.md

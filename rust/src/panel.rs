@@ -334,5 +334,5 @@ unsafe extern "system" fn proc(window: Handle, message: u32, wparam: usize, lpar
     0
 }
 
-#[cfg(test)]
+#[cfg(all(test, window_tests))]
 mod tests;

@@ -3,6 +3,10 @@ use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=../assets/vitals.ico");
+    // The window tests are kept out of the published source, so only declare them when the file is here.
+    println!("cargo:rerun-if-changed=src/panel");
+    println!("cargo::rustc-check-cfg=cfg(window_tests)");
+    if PathBuf::from("src/panel/tests.rs").exists() { println!("cargo:rustc-cfg=window_tests"); }
     let Some(rc) = newest_rc() else {
         println!("cargo:warning=rc.exe not found, building without an icon");
         return;
