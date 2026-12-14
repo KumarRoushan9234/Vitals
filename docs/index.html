@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Vitals: CPU, GPU and RAM in the corner of your screen</title>
+<meta name="description" content="A tiny Windows widget showing CPU, GPU and RAM. Free, offline, made for the love of the game.">
+<link rel="icon" href="img/icon.png">
+<script>document.documentElement.classList.add('js')</script>
+<style>
+:root {
+  --bg: #fafafa; --surface: #ffffff; --text: #161616; --dim: #5c5c5c; --line: #e4e4e4;
+  --accent: #20b28c; --on-accent: #04241b; --link: #0d6e56; --hot: #e84848;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #101010; --surface: #181818; --text: #f0f0f0; --dim: #a3a3a3; --line: #2a2a2a; --link: #4fd6b2; }
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+img { display: block; max-width: 100%; height: auto; border-radius: var(--radius); }
+h1, h2 { line-height: 1.1; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+h1 { font-size: 48px; }
+h2 { font-size: 32px; margin-bottom: 12px; }
+p { color: var(--dim); max-width: 56ch; }
+
+header { display: flex; align-items: center; justify-content: space-between; padding-top: 24px; padding-bottom: 24px; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 20px; }
+.brand img { border-radius: 0; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 96px; }
+.hero > * { min-width: 0; }
+.hero p { font-size: 20px; margin-top: 16px; }
+.pulse { display: block; width: 100%; max-width: 320px; height: 48px; margin-top: 16px; fill: none; stroke: var(--accent);
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pulse path { stroke-dasharray: 100 100; animation: trace 2.8s linear infinite; }
+@keyframes trace { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
+.hero .love { color: var(--text); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.button { display: inline-block; padding: 12px 24px; border-radius: var(--radius); border: 1px solid var(--line);
+  color: var(--text); background: var(--surface); font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1.5; text-decoration: none;
+  cursor: pointer; transition: transform .2s ease-out; }
+.button:hover { transform: translateY(-2px); }
+.button:active { transform: translateY(0); }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.hero .note { font-size: 14px; margin-top: 16px; }
+.hero > div > * { animation: rise .6s ease-out backwards; }
+.hero > div > :nth-child(2) { animation-delay: .08s; }
+.hero > div > :nth-child(3) { animation-delay: .16s; }
+.hero > div > :nth-child(4) { animation-delay: .24s; }
+.hero > div > :nth-child(5) { animation-delay: .32s; }
+.hero > div > :nth-child(6) { animation-delay: .4s; }
+.demo { animation: rise .8s .2s ease-out backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+/* Live demo: the widget, drawn with the app's own sizes and colors. --u is one of its logical pixels. */
+.demo { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.stage { --u: 1.8px; height: 264px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 20%, #20b28c55, transparent 60%), radial-gradient(circle at 85% 90%, #e8484855, transparent 55%), #14171c; }
+.widget { position: relative; width: calc(246 * var(--u)); height: calc(36 * var(--u)); background: #202020; color: #f0f0f0;
+  border-radius: calc(5 * var(--u)); overflow: hidden; box-shadow: 0 16px 48px #0008; animation: float 6s ease-in-out infinite;
+  transition: opacity .2s; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.cell { position: absolute; top: 0; left: calc((4 + var(--i) * 74) * var(--u)); width: calc(74 * var(--u)); height: calc(36 * var(--u));
+  background: color-mix(in srgb, #801616 var(--heat), #202020); font-size: calc(11 * var(--u)); line-height: 1.2; }
+.cell span, .cell b, .cell small { position: absolute; white-space: nowrap; }
+.cell span { left: calc(4 * var(--u)); top: calc(3 * var(--u)); color: color-mix(in srgb, #ffded2 var(--heat), #969696); }
+.cell b, .cell small { left: calc(28 * var(--u)); top: calc(2 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 600;
+  color: color-mix(in srgb, #ffded2 var(--heat), #f0f0f0); }
+.cell small { top: calc(17 * var(--u)); }
+.cell i { position: absolute; bottom: 0; left: calc(2 * var(--u)); width: calc(70 * var(--u)); height: calc(2 * var(--u));
+  background: var(--bar); transform-origin: left; transform: scaleX(var(--level)); transition: transform .3s ease-out; }
+.cell.boil { animation: boil 1.6s ease-in-out infinite; }
+@keyframes boil { 50% { filter: brightness(.8); } }
+.tools { position: absolute; right: 0; top: 0; width: calc(16 * var(--u)); text-align: center; color: #969696;
+  font-size: calc(11 * var(--u)); line-height: calc(18 * var(--u)); }
+.widget.tall { width: calc(98 * var(--u)); height: calc(108 * var(--u)); }
+.widget.tall .cell { left: 0; top: calc(var(--i) * 36 * var(--u)); width: calc(82 * var(--u)); }
+.widget.mini { width: calc(78 * var(--u)); height: calc(20 * var(--u)); }
+.widget.mini .cell { left: calc(var(--i) * 26 * var(--u)); width: calc(26 * var(--u)); height: calc(20 * var(--u)); }
+.widget.mini .cell span, .widget.mini .cell small, .widget.mini .tools { display: none; }
+.widget.mini .cell b { left: 0; width: 100%; text-align: center; }
+.widget.mini .cell i { width: calc(22 * var(--u)); }
+.widget.ghost { opacity: .5; }
+.panel { padding: 24px; display: grid; gap: 16px; }
+.load { display: flex; align-items: center; gap: 16px; font-size: 14px; }
+.load input { flex: 1; min-width: 0; accent-color: var(--accent); height: 24px; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent;
+  color: var(--text); font: inherit; font-size: 14px; cursor: pointer; transition: transform .15s ease-out; }
+.chips button:hover { transform: translateY(-2px); }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.fine { font-size: 12px; color: var(--dim); }
+
+section { border-top: 1px solid var(--line); padding: 96px 0; }
+.shot { display: block; margin-top: 32px; transition: transform .25s ease-out; }
+.shot:hover { transform: translateY(-4px); }
+.states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.states figure { margin: 32px 0 0; }
+figcaption { color: var(--dim); font-size: 14px; margin-top: 8px; }
+
+/* The two versions */
+.flavours { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 32px; }
+.flavour { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 24px; }
+.flavour h3 { font-size: 20px; }
+.flavour p { font-size: 14px; }
+.meter { height: 8px; border-radius: 4px; background: var(--line); margin: 24px 0 8px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--size));
+  transition: transform .8s .2s ease-out; }
+.flavour b { font-size: 32px; font-weight: 600; }
+.flavour .button { margin-top: 16px; }
+
+.code { display: flex; align-items: center; gap: 12px; margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); }
+.code code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/1.5 Consolas, monospace; }
+.code button { padding: 8px 16px; font-size: 14px; }
+
+.end { text-align: center; }
+.end p { margin: 0 auto; }
+.end .actions { justify-content: center; }
+footer { border-top: 1px solid var(--line); padding: 48px 0; font-size: 14px; color: var(--dim); }
+
+/* Scroll reveal: only when scripts run, so nothing is ever stuck hidden. */
+.js .reveal { opacity: 0; transform: translateY(32px); transition: opacity .6s ease-out, transform .6s ease-out; }
+.js .reveal.seen { opacity: 1; transform: none; }
+.js .reveal:not(.seen) .meter span { transform: scaleX(0); }
+.states .reveal:nth-child(2) { transition-delay: .1s; }
+.states .reveal:nth-child(3) { transition-delay: .2s; }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; padding-bottom: 64px; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 24px; }
+  section { padding: 64px 0; }
+  .states { grid-template-columns: 1fr; max-width: 440px; }
+  .flavours { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) { .stage { --u: calc((100vw - 80px) / 246); } .panel { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before { animation: none !important; transition: none !important; }
+  .js .reveal { opacity: 1; transform: none; }
+  .js .reveal:not(.seen) .meter span { transform: scaleX(var(--size)); }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="brand"><img src="img/icon.png" width="32" height="32" alt="">Vitals</div>
+  <a href="https://github.com/KumarRoushan9234/Vitals">Source on GitHub</a>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Your PC's heartbeat, in the corner of your screen.</h1>
+      <svg class="pulse" viewBox="0 0 320 48" aria-hidden="true"><path pathLength="100" d="M2 28H76L88 28 98 10 112 44 124 18 132 28H190L200 28 208 4 224 46 236 28H318"/></svg>
+      <p>CPU, GPU and RAM in a box so small it's almost shy. No ads, no account, no internet.</p>
+      <p class="love">Made for the love of the game.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe">Download for Windows</a>
+        <a class="button" href="#play">Play with it</a>
+      </div>
+      <p class="note">Free, about 5 MB of memory. Not signed, so Windows may warn you the first time.</p>
+    </div>
+
+    <div class="demo" id="play">
+      <div class="stage">
+        <div class="widget" role="img" aria-label="A demo of the Vitals widget">
+          <div class="cell" style="--i:0"><span>CPU</span><b></b><small></small><i></i></div>
+          <div class="cell" style="--i:1"><span>GPU</span><b></b><small></small><i></i></div>
+          <div class="cell" style="--i:2"><span>RAM</span><b></b><small></small><i></i></div>
+          <div class="tools" aria-hidden="true">✕<br>–</div>
+        </div>
+      </div>
+      <div class="panel">
+        <label class="load">Turn up the heat <input type="range" min="0" max="100" value="20"></label>
+        <div class="chips" role="group" aria-label="Shape">
+          <button type="button" data-shape="" aria-pressed="true">Wide</button>
+          <button type="button" data-shape="tall" aria-pressed="false">Tall</button>
+          <button type="button" data-shape="mini" aria-pressed="false">Mini</button>
+          <button type="button" data-ghost aria-pressed="false">See-through</button>
+        </div>
+        <div class="fine">A demo with pretend numbers. Your browser can't see your PC.</div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="reveal">
+        <h2>It blushes when it works hard</h2>
+        <p>The hotter things get, the redder the box gets. These are real screenshots, on a real and fairly busy laptop.</p>
+      </div>
+      <div class="states">
+        <figure class="reveal"><img src="img/calm.png" width="640" height="220" alt="The widget under light load"><figcaption>An ordinary moment</figcaption></figure>
+        <figure class="reveal"><img src="img/busy.png" width="640" height="220" alt="The widget under medium load"><figcaption>Getting busy</figcaption></figure>
+        <figure class="reveal"><img src="img/hot.png" width="640" height="220" alt="The widget under full load"><figcaption>Flat out</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap reveal">
+      <h2>Wide, tall, tiny or see-through</h2>
+      <p>Drag it anywhere, lock it in place, or click right through it.</p>
+      <a class="shot" href="img/shapes.png"><img src="img/shapes.png" width="1280" height="440" loading="lazy" alt="Horizontal, half transparent, vertical and mini widgets"></a>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap reveal">
+      <h2>Who's eating your PC?</h2>
+      <p>Click the box for the hungriest apps, your hardware, and a shortcut to Task Manager.</p>
+      <a class="shot" href="img/panels.png"><img src="img/panels.png" width="1600" height="1328" loading="lazy" alt="The popup with This PC open, and with Settings open"></a>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="reveal">
+        <h2>One widget, cooked twice</h2>
+        <p>I wanted to try Rust and was looking for a project to try it on, so I built it in C# and in Rust. Pick either one.</p>
+      </div>
+      <div class="flavours">
+        <div class="flavour reveal">
+          <h3>Rust</h3>
+          <div class="meter" style="--size:.5"><span></span></div>
+          <b data-count="5">5</b> MB of memory
+          <p>The lighter one.</p>
+          <a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe">Download Rust</a>
+        </div>
+        <div class="flavour reveal">
+          <h3>C#</h3>
+          <div class="meter" style="--size:1"><span></span></div>
+          <b data-count="10">10</b> MB of memory
+          <p>Builds with the compiler Windows already ships.</p>
+          <a class="button" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsSetup.exe">Download C#</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap reveal">
+      <h2>Build it yourself</h2>
+      <p>Get the source, quit Vitals, and run one line. If Rust is installed, it builds both.</p>
+      <div class="code">
+        <code>powershell -ExecutionPolicy Bypass -File build.ps1</code>
+        <button type="button" class="button" data-copy>Copy</button>
+      </div>
+      <a class="shot" href="img/light.png"><img src="img/light.png" width="1280" height="1064" loading="lazy" alt="Vitals in the Windows light theme"></a>
+    </div>
+  </section>
+
+  <section class="end">
+    <div class="wrap reveal">
+      <h2>Keep an eye on it</h2>
+      <p>A small, basic project.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe">Download for Windows</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Made and tested on one Windows 11 laptop. No CPU temperature or fan speed. Screenshots are the real app; only the backdrops were added.</div>
+</footer>
+
+<script>
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The demo widget, using the same heat rules as the app.
+const widget = document.querySelector('.widget');
+const cells = [...widget.querySelectorAll('.cell')];
+const slider = document.querySelector('.load input');
+const ramp = (value, from, to) => Math.max(0, Math.min(1, (value - from) / (to - from)));
+const mix = (a, b, t) => `color-mix(in srgb, ${b} ${Math.round(t * 100)}%, ${a})`;
+let held = false, visible = true, step = 0;
+
+function paint() {
+  const load = +slider.value, wobble = still ? 0 : Math.round(Math.sin(step * 1.7) * 2);
+  const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+  const cpu = clamp(load + wobble), gpu = clamp(load * .98 - wobble), ram = clamp(45 + load * .5);
+  const temp = Math.round(42 + load * .48);
+  const readings = [
+    [cpu, (4.6 - load * .019).toFixed(1) + ' GHz', ramp(cpu, 50, 95)],
+    [gpu, temp + '°C', Math.max(ramp(gpu, 50, 95), ramp(temp, 60, 90))],
+    [ram, (ram * .16).toFixed(1) + ' GB', ramp(ram, 60, 95)],
+  ];
+  readings.forEach(([percent, detail, heat], i) => {
+    const cell = cells[i];
+    cell.querySelector('b').textContent = percent + (widget.classList.contains('mini') ? '' : '%');
+    cell.querySelector('small').textContent = detail;
+    cell.style.setProperty('--heat', Math.round(heat * 100) + '%');
+    cell.style.setProperty('--level', percent / 100);
+    cell.style.setProperty('--bar', heat < .5 ? mix('#20b28c', '#d68c14', heat * 2) : mix('#d68c14', '#e84848', heat * 2 - 1));
+    cell.classList.toggle('boil', heat >= .9);
+  });
+}
+
+// Until you touch the slider, it rises and falls by itself.
+slider.addEventListener('input', () => { held = true; paint(); });
+new IntersectionObserver(([entry]) => visible = entry.isIntersecting).observe(widget);
+if (!still) setInterval(() => {
+  if (!visible || document.hidden) return;
+  step++;
+  if (!held) slider.value = Math.round(52 - 46 * Math.cos(step / 5));
+  paint();
+}, 700);
+paint();
+
+document.querySelector('.chips').addEventListener('click', ({ target }) => {
+  const button = target.closest('button');
+  if (!button) return;
+  if ('ghost' in button.dataset) {
+    button.setAttribute('aria-pressed', widget.classList.toggle('ghost'));
+    return;
+  }
+  widget.classList.remove('tall', 'mini');
+  if (button.dataset.shape) widget.classList.add(button.dataset.shape);
+  document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b === button));
+  paint();
+});
+
+document.querySelector('[data-copy]').addEventListener('click', async ({ target }) => {
+  try {
+    await navigator.clipboard.writeText(document.querySelector('.code code').textContent);
+    target.textContent = 'Copied';
+  } catch {
+    target.textContent = 'Select and copy';
+  }
+  setTimeout(() => target.textContent = 'Copy', 2000);
+});
+
+const seen = new IntersectionObserver(entries => entries.forEach(entry => {
+  if (!entry.isIntersecting) return;
+  entry.target.classList.add('seen');
+  seen.unobserve(entry.target);
+}), { threshold: .1 });
+document.querySelectorAll('.reveal').forEach(element => seen.observe(element));
+</script>
+</body>
+</html>

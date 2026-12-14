@@ -1,0 +1,14 @@
+[package]
+name = "vitals"
+version = "1.0.0"
+edition = "2021"
+
+# No dependencies on purpose: the Windows calls are declared by hand in src/win.rs.
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
