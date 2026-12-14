@@ -33,7 +33,7 @@ The installers are not signed, so Windows may warn you the first time. Changed y
 
 I wanted to try Rust and was looking for a project to try it on, so I built the same little widget twice: once in C# and once in Rust. This is the result.
 
-It is a basic project, made for the love of the game. No company, no roadmap, no grand plan. Just a tiny box that answers "why is my laptop so warm?" without opening Task Manager.
+It is a basic project, made for the love of the game. No company, no grand plan. Just a tiny box that answers "why is my laptop so warm?" without opening Task Manager.
 
 No ads, no account, no internet. It never phones home. It doesn't even own a phone.
 
@@ -115,6 +115,13 @@ if (deciDegrees > 0) temperature = (deciDegrees + 5) / 10;
 ```
 
 And if nothing changed, it doesn't redraw. Lazy? No. Efficient.
+
+## What's next
+
+I'm working on these now. Neither is ready yet.
+
+- **Fan and temperature control.**
+- **A Linux version.**
 
 ## The honest bit
 
