@@ -1,10 +1,20 @@
 [package]
 name = "vitals"
-version = "1.0.0"
+version = "2.0.0"
+license = "MIT"
+description = "A tiny always-on-top widget for CPU, GPU, RAM and more"
+repository = "https://github.com/KumarRoushan9234/Vitals"
 edition = "2021"
 
-# No dependencies on purpose: the Windows calls are declared by hand in src/win.rs.
+# None on Windows, on purpose: its calls are declared by hand in src/windows/win.rs.
 [dependencies]
+
+# Linux has no single system library to ask for a window or a line of text, so these speak to Wayland and X11
+# and draw letters. All are plain Rust.
+[target.'cfg(target_os = "linux")'.dependencies]
+ab_glyph = "0.2"
+smithay-client-toolkit = { version = "0.21", default-features = false }
+x11rb = { version = "0.14", features = ["randr", "resource_manager", "shape"] }
 
 [profile.release]
 opt-level = "z"

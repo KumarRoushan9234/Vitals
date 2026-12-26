@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
@@ -7,6 +8,8 @@ namespace Vitals
 {
     public sealed class Settings
     {
+        private static readonly string[] Known = { "free", "pinned", "clickThrough", "mini", "startup", "vertical", "opacity" };
+
         public Point? Free;   // where the user dragged it; null means the bottom right corner
         public Point? Pinned; // set while the position is locked; it then cannot be dragged
         public bool ClickThrough;
@@ -14,6 +17,7 @@ namespace Vitals
         public bool Mini;
         public bool Startup = true; // start with Windows, unless turned off
         public int Opacity = 100;
+        private readonly List<string> others = new List<string>(); // settings only the Rust version knows
 
         public static Settings Parse(string text)
         {
@@ -22,6 +26,7 @@ namespace Vitals
             {
                 string[] pair = line.Trim().Split('=');
                 if (pair.Length != 2) continue;
+                if (Array.IndexOf(Known, pair[0]) < 0) settings.others.Add(line.Trim());
                 int percent;
                 if (pair[0] == "clickThrough") settings.ClickThrough = pair[1] == "1";
                 if (pair[0] == "mini") settings.Mini = pair[1] == "1";
@@ -45,6 +50,7 @@ namespace Vitals
             text.Append("startup=").Append(Startup ? '1' : '0').Append('\n');
             text.Append("vertical=").Append(Vertical ? '1' : '0').Append('\n');
             text.Append("opacity=").Append(Opacity).Append('\n');
+            foreach (string line in others) text.Append(line).Append('\n');
             return text.ToString();
         }
 

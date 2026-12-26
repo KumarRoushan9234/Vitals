@@ -1,29 +1,29 @@
 //! Colors, fonts and drawing shared by the widget and the panel.
-use crate::logic::{Rect, Rgb};
+use crate::logic::{Palette, Rect, Rgb};
+pub use crate::logic::{ACCENT, HOT, WARM};
 use crate::win::*;
 use std::ptr::null;
 
 pub const RIGHT: u32 = 0x2;
 pub const CENTER: u32 = 0x1 | 0x4; // centred both ways
+pub type Font = Handle;
+
+pub const STARTUP_LABEL: &str = "Start with Windows";
+pub const TASK_MANAGER_LABEL: &str = "Open Task Manager";
 pub const ELLIPSIS: u32 = 0x8000;
 const PLAIN: u32 = 0x20 | 0x800; // one line, "&" is just a character
 
-pub const ACCENT: Rgb = Rgb(32, 178, 140);
-pub const WARM: Rgb = Rgb(214, 140, 20);
-pub const HOT: Rgb = Rgb(232, 72, 72);
-
 pub struct Theme {
     pub scale: f64,
-    pub small: Handle,
-    pub body: Handle,
-    pub strong: Handle,
-    pub back: Rgb,
-    pub text: Rgb,
-    pub dim: Rgb,
-    pub hover: Rgb,
-    pub line: Rgb,
-    pub heat_back: Rgb, // what a cell turns into at full heat
-    pub hot_text: Rgb,
+    pub small: Font,
+    pub body: Font,
+    pub strong: Font,
+    palette: Palette,
+}
+
+impl std::ops::Deref for Theme {
+    type Target = Palette;
+    fn deref(&self) -> &Palette { &self.palette }
 }
 
 impl Theme {
@@ -31,31 +31,26 @@ impl Theme {
         let font = |size: f64, face: &str| unsafe {
             CreateFontW(-((size * scale).round() as i32), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide(face).as_ptr())
         };
-        let black = Rgb(0, 0, 0);
-        let mut theme = Theme {
-            scale, small: font(11.0, "Segoe UI"), body: font(12.0, "Segoe UI"), strong: font(12.0, "Segoe UI Semibold"),
-            back: black, text: black, dim: black, hover: black, line: black, heat_back: black, hot_text: black,
-        };
-        theme.reload();
-        theme
+        Theme { scale, small: font(11.0, "Segoe UI"), body: font(12.0, "Segoe UI"), strong: font(12.0, "Segoe UI Semibold"),
+                palette: Palette::new(light()) }
     }
+
+    #[cfg(all(test, window_tests))]
+    #[allow(dead_code)] // for the website's pictures
+    pub fn pretend_light(&mut self, light: bool) { self.palette = Palette::new(light); }
 
     /// Follows the Windows light or dark setting.
-    pub fn reload(&mut self) {
-        let key = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-        let light = reg_number(HKCU, key, "SystemUsesLightTheme") == Some(1);
-        let pick = |l: Rgb, d: Rgb| if light { l } else { d };
-        let gray = |v: u8| Rgb(v, v, v);
-        self.back = pick(gray(246), gray(32));
-        self.text = pick(gray(20), gray(240));
-        self.dim = pick(gray(105), gray(150));
-        self.hover = pick(gray(230), gray(52));
-        self.line = pick(gray(220), gray(58));
-        self.heat_back = pick(Rgb(240, 140, 130), Rgb(128, 22, 22));
-        self.hot_text = pick(Rgb(70, 0, 0), Rgb(255, 222, 210));
-    }
+    pub fn reload(&mut self) { self.palette = Palette::new(light()); }
 
     pub fn px(&self, logical: i32) -> i32 { (logical as f64 * self.scale).round() as i32 }
+}
+
+fn light() -> bool {
+    reg_number(HKCU, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme") == Some(1)
+}
+
+impl Drop for Theme {
+    fn drop(&mut self) { for font in [self.small, self.body, self.strong] { unsafe { DeleteObject(font); } } }
 }
 
 fn colorref(c: Rgb) -> u32 { c.0 as u32 | (c.1 as u32) << 8 | (c.2 as u32) << 16 }
@@ -158,15 +153,17 @@ pub fn window_rect(window: Handle) -> Rect {
 }
 
 /// The monitor nearest a rectangle: its whole area and the area without the taskbar.
-pub fn monitor(near: Rect) -> (Rect, Rect) {
-    unsafe {
-        let mut info = MONITORINFO {
-            size: std::mem::size_of::<MONITORINFO>() as u32, monitor: RECT::default(), work: RECT::default(), flags: 0,
-        };
-        GetMonitorInfoW(MonitorFromRect(&raw(near), 2), &mut info);
-        let rect = |r: RECT| Rect::new(r.left, r.top, r.right - r.left, r.bottom - r.top);
-        (rect(info.monitor), rect(info.work))
-    }
+pub fn monitor(near: Rect) -> (Rect, Rect) { monitor_areas(unsafe { MonitorFromRect(&raw(near), 2) }) }
+
+/// The whole area of the monitor a window belongs to.
+pub fn monitor_of(window: Handle) -> Rect { monitor_areas(unsafe { MonitorFromWindow(window, 2) }).0 }
+
+fn monitor_areas(monitor: Handle) -> (Rect, Rect) {
+    let size = std::mem::size_of::<MONITORINFO>() as u32;
+    let mut info = MONITORINFO { size, monitor: RECT::default(), work: RECT::default(), flags: 0 };
+    unsafe { GetMonitorInfoW(monitor, &mut info); }
+    let rect = |r: RECT| Rect::new(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    (rect(info.monitor), rect(info.work))
 }
 
 /// Mouse position carried in a message.

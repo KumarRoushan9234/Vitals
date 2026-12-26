@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Vitals Setup")]
 [assembly: AssemblyProduct("Vitals")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 namespace VitalsSetup
 {
@@ -16,7 +16,9 @@ namespace VitalsSetup
     internal static class Setup
     {
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vitals";
+        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VitalsHwbar";
+        // Version 1 used this name, which another app called Vitals uses too.
+        private const string OldUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Vitals";
 
         private static readonly string Folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Vitals");
@@ -86,13 +88,16 @@ namespace VitalsSetup
                 else run.DeleteValue("Vitals", false);
             }
             File.WriteAllText(SettingsFile, Choice.Record(ReadSettings(), startWithWindows));
+            ForgetOldEntry();
             using (RegistryKey entry = Registry.CurrentUser.CreateSubKey(UninstallKey))
             {
-                entry.SetValue("DisplayName", "Vitals");
-                entry.SetValue("DisplayVersion", "1.0.0");
+                entry.SetValue("DisplayName", "Vitals HWBar");
+                entry.SetValue("Publisher", "KumarRoushan9234");
+                entry.SetValue("DisplayVersion", "2.0.0");
                 entry.SetValue("DisplayIcon", App);
                 entry.SetValue("InstallLocation", Folder);
                 entry.SetValue("UninstallString", "\"" + Remover + "\" /uninstall");
+                entry.SetValue("QuietUninstallString", "\"" + Remover + "\" /uninstall /silent");
                 entry.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 entry.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             }
@@ -104,6 +109,7 @@ namespace VitalsSetup
             using (RegistryKey run = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 if (run != null) run.DeleteValue("Vitals", false);
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+            ForgetOldEntry();
             File.Delete(ShortcutPath(Environment.SpecialFolder.Programs));
             File.Delete(ShortcutPath(Environment.SpecialFolder.DesktopDirectory));
             File.Delete(App);
@@ -114,6 +120,15 @@ namespace VitalsSetup
                 "/c for /l %i in (1,1,600) do @if exist \"" + Remover + "\" (ping 127.0.0.1 -n 2 >nul & del \"" + Remover
                     + "\" 2>nul) else (rmdir \"" + Folder + "\" 2>nul & exit)")
                 { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
+        }
+
+        // Only ours: the other app's entry points at another folder.
+        private static void ForgetOldEntry()
+        {
+            bool ours;
+            using (RegistryKey old = Registry.CurrentUser.OpenSubKey(OldUninstallKey))
+                ours = old != null && string.Equals(old.GetValue("InstallLocation") as string, Folder, StringComparison.OrdinalIgnoreCase);
+            if (ours) Registry.CurrentUser.DeleteSubKeyTree(OldUninstallKey, false);
         }
 
         private static string ReadSettings()

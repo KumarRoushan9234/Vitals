@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vitals HWBar
+Comment=CPU, GPU and RAM at a glance
+Exec=vitals-hwbar
+Icon=vitals-hwbar
+Terminal=false
+Categories=System;Monitor;

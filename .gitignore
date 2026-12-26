@@ -6,6 +6,6 @@ CLAUDE.md
 
 # Kept on this computer only
 tests/
-rust/src/panel/tests.rs
+rust/src/windows/panel/tests.rs
 rust/examples/
 docs/PRD.md
