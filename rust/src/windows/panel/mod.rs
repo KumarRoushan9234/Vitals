@@ -4,6 +4,8 @@ use crate::gpu;
 use crate::popup::{Facts, Hit, Item, Popup, WIDTH};
 use crate::sensors::{self, Processes};
 use crate::ui;
+use crate::update;
+use crate::upgrade;
 use crate::widget::{self, with, App};
 use crate::win::*;
 use std::ptr::null;
@@ -23,7 +25,7 @@ pub(crate) struct Panel {
 impl Panel {
     fn new(window: Handle) -> Panel {
         let facts = Facts {
-            info: sensors::system_info(), available: sensors::available(), gpus: gpu::names(), shortcut: true, task_manager: true,
+            info: sensors::system_info(), available: sensors::available(), gpus: gpu::names(), shortcut: true, task_manager: true, self_update: upgrade::can_install(),
         };
         let popup = Popup::new(facts, widget::starts_with_windows());
         Panel { window, popup, processes: Processes::new(), samples_taken: 0, alpha: 100 }
@@ -133,6 +135,11 @@ fn choose(window: Handle, item: Item) {
         }
         Item::Reset => widget::reset_position(),
         Item::TaskManager => return task_manager(),
+        Item::Update => {
+            let Some(main) = with(|app| app.window) else { return };
+            // Posting a message is safe from the thread that brings the answer.
+            if update::clicked(move || unsafe { PostMessageW(main, widget::UPDATE_MESSAGE, 0, 0); }) { return download_page(); }
+        }
         Item::Quit => {
             if let Some(main) = with(|app| app.window) { unsafe { DestroyWindow(main); } }
             return;
@@ -149,6 +156,11 @@ fn task_manager() {
     let path = wide(&format!(r"{}\Taskmgr.exe", narrow(&directory)));
     // 32 or less means it failed, for example the user declined the elevation prompt.
     if unsafe { ShellExecuteW(0, wide("open").as_ptr(), path.as_ptr(), null(), null(), 1) } > 32 { close(); }
+}
+
+fn download_page() {
+    unsafe { ShellExecuteW(0, wide("open").as_ptr(), wide(update::PAGE).as_ptr(), null(), null(), 1); }
+    close();
 }
 
 fn track_leave(window: Handle) {

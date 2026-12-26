@@ -7,11 +7,14 @@ use crate::reading::{Alarm, Metric, Metrics, Reading};
 use crate::screen::{Input, Picture, Screen, Which};
 use crate::sensors::{self, Processes, Sensors};
 use crate::ui::{self, Canvas, Theme};
+use crate::update;
+use crate::upgrade;
 use crate::wayland::Wayland;
 use crate::x11::X11;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -47,6 +50,8 @@ struct App {
     next_frame: Option<Instant>,
     repaint: (bool, bool), // the widget, the popup
     quit: bool,
+    update: update::State, // what the popup last showed
+    restart: bool,
 }
 
 impl App {
@@ -57,7 +62,7 @@ impl App {
         let mut app = App {
             screen, face, at: Rect::default(), popup: None, sensors: Sensors::new(), settings_path, drag: None,
             popup_was_open: false, dismissed: None, hidden: false, told_hidden: false, alarm: Alarm::default(),
-            next_read: None, next_frame: None, repaint: (true, false), quit: false,
+            next_read: None, next_frame: None, repaint: (true, false), quit: false, update: update::State::Idle, restart: false,
         };
         app.read();
         app.next_read = Some(Instant::now() + FIRST_READ);
@@ -146,6 +151,7 @@ impl App {
             info: sensors::system_info(), available: sensors::available(), gpus: gpu::names(),
             shortcut: false, // desktops keep those to themselves; theirs can run `vitals-hwbar --toggle`
             task_manager: task_manager().is_some(),
+            self_update: upgrade::can_install(),
         };
         let mut popup = Popup::new(facts, starts_at_login());
         let (area, scale) = (self.area(), self.face.theme.scale);
@@ -295,6 +301,12 @@ impl App {
                 if let Some(program) = task_manager() { run_aside(Command::new(program)); }
                 self.close_popup();
             }
+            Item::Update => if update::clicked(|| {}) {
+                let mut command = Command::new("xdg-open");
+                command.arg(update::PAGE);
+                run_aside(command);
+                self.close_popup();
+            },
             Item::Quit => self.quit = true,
             Item::Show | Item::Opacity | Item::Shortcut => {}
         }
@@ -319,8 +331,16 @@ impl App {
             open.next_sample = now + SAMPLE;
             self.repaint.1 = true;
         }
+        let state = update::state();
+        if state != self.update {
+            self.repaint.1 = true;
+            if state == update::State::Ready { (self.quit, self.restart) = (true, true); }
+            self.update = state;
+        }
         self.draw();
-        let times = [self.next_read, self.next_frame, self.popup.as_ref().map(|open| open.next_sample)];
+        // The answer comes from another thread, so look for it often while one is on its way.
+        let answer = matches!(self.update, update::State::Checking | update::State::Installing).then(|| now + Duration::from_millis(200));
+        let times = [self.next_read, self.next_frame, self.popup.as_ref().map(|open| open.next_sample), answer];
         times.into_iter().flatten().min().unwrap_or(now + Duration::from_secs(60))
     }
 
@@ -408,6 +428,7 @@ pub fn run() {
         Some("--version") => return println!("{}", env!("CARGO_PKG_VERSION")),
         Some(_) => return println!("Usage: {NAME} [--toggle | --quit | --version]"),
     };
+    upgrade::program(); // noted while the file is still the one running
     // One Vitals per user: a second start passes its wish on to the first.
     let path = socket_path();
     if let Ok(mut running) = UnixStream::connect(&path) {
@@ -450,6 +471,11 @@ pub fn run() {
         }
     }
     let _ = std::fs::remove_file(&path);
+    if app.restart {
+        drop((app, listener));
+        let error = Command::new(upgrade::program()).exec(); // only returns when it could not
+        eprintln!("vitals: {error}");
+    }
 }
 
 #[cfg(test)]

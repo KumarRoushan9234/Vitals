@@ -34,6 +34,7 @@ const READ_MS: u32 = 2000;
 const PLACE_MS: u32 = 1000; // the taskbar tells us when it moves; this catches the rest
 const MORPH_MS: f64 = 160.0;
 pub(crate) const TRAY_MESSAGE: u32 = WM_APP + 1;
+pub(crate) const UPDATE_MESSAGE: u32 = WM_APP + 2; // the answer about updates is in
 
 pub(crate) struct App {
     pub window: Handle,
@@ -142,6 +143,7 @@ unsafe extern "system" fn proc(window: Handle, message: u32, wparam: usize, lpar
                 panel::toggle()
             }
         },
+        UPDATE_MESSAGE => if let Some(Some(popup)) = with(|app| app.panel.as_ref().map(|p| p.window)) { invalidate(popup); },
         WM_SETTINGCHANGE => { with(|app| app.face.theme.reload()); invalidate(window); }
         WM_HOTKEY => if with(|app| app.hidden) == Some(true) { reveal(); } else { panel::close(); conceal(); },
         WM_DPICHANGED => rescale(window, (wparam & 0xFFFF) as f64 / 96.0),

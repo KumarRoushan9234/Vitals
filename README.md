@@ -40,6 +40,8 @@ Neither needs an admin password, and both check what they downloaded before runn
 
 On Windows the Rust one has everything on this page. The C# one is the original little widget: CPU, GPU and RAM, with fixes but no new features. Installing one replaces the other.
 
+To update, open the popup and click **Check for updates** (Rust version). If there is a newer release, one more click downloads it from GitHub, checks it against the release's fingerprint and restarts Vitals with your settings. A Linux copy installed from a package opens the download page instead.
+
 The installers are not signed, so Windows may warn you the first time. Changed your mind later? Remove it from Windows Settings, Apps, or on Linux run the line above with `| sh -s -- --uninstall` at the end. No hard feelings.
 
 ## Just a little project
@@ -48,7 +50,7 @@ I wanted to try Rust and was looking for a project to try it on, so I built the 
 
 It is a basic project, made for the love of the game. No company, no grand plan. Just a tiny box that answers "why is my laptop so warm?" without opening Task Manager.
 
-No ads, no account, and the app never touches the internet. It never phones home. It doesn't even own a phone.
+No ads, no account, and it never phones home. It goes online only when you click **Check for updates**, and then only to GitHub. It doesn't even own a phone.
 
 ## A day in the life
 

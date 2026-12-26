@@ -31,6 +31,7 @@ namespace VitalsSetup
         {
             bool silent = Array.IndexOf(args, "/silent") >= 0;
             bool remove = Array.IndexOf(args, "/uninstall") >= 0;
+            bool start = Array.IndexOf(args, "/start") >= 0; // an update from inside the app wants it back
             if (!silent)
             {
                 SetProcessDPIAware(); // sharp text on scaled screens
@@ -41,7 +42,11 @@ namespace VitalsSetup
             try
             {
                 if (remove) Uninstall();
-                else Install(Choice.WantsStartup(ReadSettings()), false);
+                else
+                {
+                    Install(Choice.WantsStartup(ReadSettings()), false);
+                    if (start) Process.Start(App);
+                }
                 return 0;
             }
             catch (IOException) { return 1; }

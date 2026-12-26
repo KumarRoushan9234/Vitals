@@ -5,6 +5,7 @@ use crate::logic::{self, Rect, SortBy, Usage};
 use crate::reading::{Metric, Metrics, SAMPLES};
 use crate::sensors;
 use crate::ui::{self, Canvas, Theme, ACCENT, HOT, WARM};
+use crate::update;
 use std::collections::HashMap;
 
 pub const WIDTH: i32 = 340;
@@ -26,7 +27,7 @@ const END_WIDTH: i32 = 34;
 const OPACITIES: [i32; 4] = [100, 85, 70, 50];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Item { Pc, Settings, Show, Graphics, Opacity, Mini, Vertical, Lock, ClickThrough, Alert, Shortcut, Startup, Reset, TaskManager, Quit }
+pub enum Item { Pc, Settings, Show, Graphics, Opacity, Mini, Vertical, Lock, ClickThrough, Alert, Shortcut, Startup, Reset, TaskManager, Update, Quit }
 
 const SETTINGS: [Item; 11] =
     [Item::Show, Item::Graphics, Item::Opacity, Item::Mini, Item::Vertical, Item::Lock, Item::ClickThrough, Item::Alert,
@@ -49,6 +50,15 @@ impl Item {
             Item::Startup => ui::STARTUP_LABEL,
             Item::Reset => "Reset position",
             Item::TaskManager => ui::TASK_MANAGER_LABEL,
+            Item::Update => match update::state() {
+                update::State::Idle => "Check for updates",
+                update::State::Checking => "Checking…",
+                update::State::Current => "Up to date",
+                update::State::Available(_) => "Update to",
+                update::State::Installing => "Updating…",
+                update::State::Ready => "Restarting…",
+                update::State::Failed => "Update failed. Try again",
+            },
             Item::Quit => "Quit Vitals",
         }
     }
@@ -66,6 +76,7 @@ pub struct Facts {
     pub gpus: Vec<String>,
     pub shortcut: bool,
     pub task_manager: bool,
+    pub self_update: bool, // false where only the download page can be offered
 }
 
 pub struct Popup {
@@ -86,6 +97,7 @@ pub struct Popup {
 
 impl Popup {
     pub fn new(facts: Facts, startup: bool) -> Popup {
+        update::forget();
         Popup {
             menu: Vec::new(), open: None, above: true, samples: Vec::new(), startup, asking: None, facts, rows: ROWS,
             graph_rows: 0, names: HashMap::new(), sort: SortBy::Memory, hover: None, hover_row: None,
@@ -112,7 +124,7 @@ impl Popup {
         let mut y = 0;
         let mut rows = vec![Item::Pc, Item::Settings];
         if self.open == Some(Item::Settings) { rows.extend(SETTINGS); }
-        rows.extend([Item::TaskManager, Item::Quit]);
+        rows.extend([Item::TaskManager, Item::Update, Item::Quit]);
         for item in rows {
             if !self.offers(item) { continue; }
             self.menu.push((item, y));
@@ -239,12 +251,19 @@ impl Popup {
         pen.line(self.menu_top() - 5);
         for &(item, y) in &self.menu {
             if self.hover == Some(item) { canvas.fill(pen.rect(4, y, WIDTH - 8, ACTION), t.hover); }
-            pen.left(item.label(), t.body, t.text, if SETTINGS.contains(&item) { 24 } else { 12 }, y + 5);
+            let news = match (item, update::state()) { (Item::Update, update::State::Available(version)) => Some(version), _ => None };
+            let (color, left) = (if news.is_some() { ACCENT } else { t.text }, if SETTINGS.contains(&item) { 24 } else { 12 });
+            match &news {
+                Some(version) => pen.left(&format!("{} {version}", item.label()), t.strong, color, left, y + 5),
+                None => pen.left(item.label(), t.body, color, left, y + 5),
+            }
             if matches!(item, Item::Pc | Item::Settings) {
                 pen.right(if self.open == Some(item) { "▾" } else { "▸" }, t.body, t.dim, EDGE, y + 5);
             }
             match item {
                 Item::TaskManager => pen.right("↗", t.body, t.dim, EDGE, y + 5),
+                Item::Update if news.is_none() => pen.right(update::VERSION, t.body, t.dim, EDGE, y + 5),
+                Item::Update if !self.facts.self_update => pen.right("↗", t.body, t.dim, EDGE, y + 5),
                 Item::Opacity => pen.chips(y, OPACITIES.iter().map(|&p| (format!("{p}%"), settings.opacity == p)).collect()),
                 Item::Show => pen.chips(y, self.facts.available.iter().map(|m| (m.label().into(), settings.show.has(m))).collect()),
                 Item::Graphics => {
