@@ -14,7 +14,7 @@ pub(super) struct Note { pub window: Handle, shown_for: u32, alpha: i32 }
 /// Puts the note where the widget's bottom right corner is. With `show` false nothing appears, for tests.
 pub(super) fn open(show: bool) {
     close();
-    let Some((widget, w, h)) = with(|app| (app.window, app.theme.px(WIDTH), app.theme.px(HEIGHT))) else { return };
+    let Some((widget, w, h)) = with(|app| (app.window, app.face.theme.px(WIDTH), app.face.theme.px(HEIGHT))) else { return };
     ui::register_class(CLASS, proc);
     let window = ui::create_window(CLASS, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED);
     let anchor = ui::window_rect(widget);
@@ -58,7 +58,7 @@ impl App {
     pub(crate) fn note_window(&self) -> Option<Handle> { self.note.as_ref().map(|note| note.window) }
 
     pub(crate) fn draw_note(&self, canvas: &Canvas) {
-        let t = &self.theme;
+        let t = &self.face.theme;
         canvas.fill(Rect::new(0, 0, t.px(WIDTH), t.px(HEIGHT)), t.back);
         canvas.text("●", t.small, ACCENT, Rect::new(t.px(12), t.px(6), t.px(14), t.px(16)), 0);
         canvas.text("Still running in the tray", t.body, t.text, Rect::new(t.px(28), t.px(5), t.px(WIDTH - 28), t.px(18)), 0);

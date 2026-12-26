@@ -3,6 +3,7 @@
 use std::ffi::c_void;
 
 pub type Handle = isize; // HWND, HDC, HKEY and friends
+pub type EventProc = unsafe extern "system" fn(Handle, u32, Handle, i32, i32, u32, u32);
 pub type WndProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize;
 
 #[repr(C)] #[derive(Default, Clone, Copy)] pub struct RECT { pub left: i32, pub top: i32, pub right: i32, pub bottom: i32 }
@@ -24,15 +25,16 @@ pub type WndProc = unsafe extern "system" fn(Handle, u32, usize, isize) -> isize
     pub length: u32, pub load: u32, pub total_phys: u64, pub avail_phys: u64, pub total_page: u64, pub avail_page: u64,
     pub total_virtual: u64, pub avail_virtual: u64, pub avail_extended: u64,
 }
+#[repr(C)] #[derive(Default)] pub struct SYSTEM_POWER_STATUS { pub plugged: u8, pub battery: u8, pub percent: u8, pub saver: u8, pub life: u32, pub full_life: u32 }
 #[repr(C)] pub struct DISPLAY_DEVICEW { pub size: u32, pub name: [u16; 32], pub description: [u16; 128], pub flags: u32, pub id: [u16; 128], pub key: [u16; 128] }
 #[repr(C)] pub struct PDH_VALUE { pub status: u32, pub number: f64 }
 #[repr(C)] pub struct PDH_ITEM { pub name: *const u16, pub value: PDH_VALUE }
 
 pub const WM_DESTROY: u32 = 0x0002; pub const WM_ACTIVATE: u32 = 0x0006; pub const WM_PAINT: u32 = 0x000F;
 pub const WM_CLOSE: u32 = 0x0010; pub const WM_ERASEBKGND: u32 = 0x0014; pub const WM_SETTINGCHANGE: u32 = 0x001A;
-pub const WM_KEYDOWN: u32 = 0x0100; pub const WM_TIMER: u32 = 0x0113; pub const WM_MOUSEMOVE: u32 = 0x0200;
+pub const WM_QUIT: u32 = 0x0012; pub const WM_KEYDOWN: u32 = 0x0100; pub const WM_TIMER: u32 = 0x0113; pub const WM_MOUSEMOVE: u32 = 0x0200;
 pub const WM_LBUTTONDOWN: u32 = 0x0201; pub const WM_LBUTTONUP: u32 = 0x0202; pub const WM_RBUTTONUP: u32 = 0x0205;
-pub const WM_MOUSELEAVE: u32 = 0x02A3; pub const WM_APP: u32 = 0x8000;
+pub const WM_MOUSELEAVE: u32 = 0x02A3; pub const WM_DPICHANGED: u32 = 0x02E0; pub const WM_HOTKEY: u32 = 0x0312; pub const WM_APP: u32 = 0x8000;
 pub const WS_POPUP: u32 = 0x8000_0000;
 pub const WS_EX_TOPMOST: u32 = 0x8; pub const WS_EX_TRANSPARENT: u32 = 0x20; pub const WS_EX_TOOLWINDOW: u32 = 0x80;
 pub const WS_EX_LAYERED: u32 = 0x8_0000; pub const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
@@ -49,6 +51,7 @@ extern "system" {
     pub fn DefWindowProcW(window: Handle, message: u32, wparam: usize, lparam: isize) -> isize;
     pub fn DestroyWindow(window: Handle) -> i32;
     pub fn ShowWindow(window: Handle, command: i32) -> i32;
+    #[cfg(test)]
     pub fn GetMessageW(message: *mut MSG, window: Handle, min: u32, max: u32) -> i32;
     pub fn TranslateMessage(message: *const MSG) -> i32;
     pub fn DispatchMessageW(message: *const MSG) -> isize;
@@ -61,7 +64,9 @@ extern "system" {
     pub fn BeginPaint(window: Handle, paint: *mut PAINTSTRUCT) -> Handle;
     pub fn EndPaint(window: Handle, paint: *const PAINTSTRUCT) -> i32;
     pub fn InvalidateRect(window: Handle, rect: *const RECT, erase: i32) -> i32;
+    #[cfg(test)]
     pub fn GetDC(window: Handle) -> Handle;
+    #[cfg(test)]
     pub fn ReleaseDC(window: Handle, dc: Handle) -> i32;
     pub fn FillRect(dc: Handle, rect: *const RECT, brush: Handle) -> i32;
     pub fn DrawTextW(dc: Handle, text: *const u16, length: i32, rect: *mut RECT, format: u32) -> i32;
@@ -77,13 +82,22 @@ extern "system" {
     pub fn GetKeyState(key: i32) -> i16;
     pub fn SetForegroundWindow(window: Handle) -> i32;
     pub fn GetForegroundWindow() -> Handle;
-    pub fn FindWindowW(class: *const u16, title: *const u16) -> Handle;
+    pub fn FindWindowExW(parent: Handle, after: Handle, class: *const u16, title: *const u16) -> Handle;
+    pub fn GetWindowThreadProcessId(window: Handle, process: *mut u32) -> u32;
+    pub fn SetWinEventHook(first: u32, last: u32, module: Handle, callback: EventProc, process: u32, thread: u32, flags: u32) -> Handle;
+    pub fn UnhookWinEvent(hook: Handle) -> i32;
+    pub fn RegisterHotKey(window: Handle, id: i32, modifiers: u32, key: u32) -> i32;
+    pub fn UnregisterHotKey(window: Handle, id: i32) -> i32;
+    pub fn MsgWaitForMultipleObjects(count: u32, objects: *const Handle, all: i32, ms: u32, wake: u32) -> u32;
+    pub fn PeekMessageW(message: *mut MSG, window: Handle, min: u32, max: u32, remove: u32) -> i32;
+    pub fn SetProcessDpiAwarenessContext(context: Handle) -> i32;
+    pub fn GetDpiForWindow(window: Handle) -> u32;
     pub fn GetClassNameW(window: Handle, name: *mut u16, capacity: i32) -> i32;
     pub fn IsZoomed(window: Handle) -> i32;
     pub fn GetSystemMetrics(index: i32) -> i32;
     pub fn MonitorFromRect(rect: *const RECT, flags: u32) -> Handle;
+    pub fn MonitorFromWindow(window: Handle, flags: u32) -> Handle;
     pub fn GetMonitorInfoW(monitor: Handle, info: *mut MONITORINFO) -> i32;
-    pub fn SetProcessDPIAware() -> i32;
     pub fn LoadCursorW(instance: Handle, name: usize) -> Handle;
     pub fn LoadIconW(instance: Handle, name: usize) -> Handle;
     pub fn LoadImageW(instance: Handle, name: usize, kind: u32, w: i32, h: i32, flags: u32) -> Handle;
@@ -102,7 +116,6 @@ extern "system" {
     pub fn BitBlt(to: Handle, x: i32, y: i32, w: i32, h: i32, from: Handle, sx: i32, sy: i32, op: u32) -> i32;
     #[cfg(test)]
     pub fn GetPixel(dc: Handle, x: i32, y: i32) -> u32;
-    pub fn GetDeviceCaps(dc: Handle, index: i32) -> i32;
     pub fn CreateSolidBrush(color: u32) -> Handle;
     pub fn CreateFontW(height: i32, width: i32, escapement: i32, orientation: i32, weight: i32, italic: u32, underline: u32,
                        strike: u32, charset: u32, out: u32, clip: u32, quality: u32, pitch: u32, face: *const u16) -> Handle;
@@ -121,10 +134,12 @@ extern "system" {
     pub fn GetLastError() -> u32;
     pub fn CreateEventW(security: *const c_void, manual: i32, set: i32, name: *const u16) -> Handle;
     pub fn SetEvent(event: Handle) -> i32;
-    pub fn WaitForSingleObject(object: Handle, ms: u32) -> u32;
     pub fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     pub fn CloseHandle(handle: Handle) -> i32;
     pub fn QueryFullProcessImageNameW(process: Handle, flags: u32, name: *mut u16, length: *mut u32) -> i32;
+    pub fn TerminateProcess(process: Handle, code: u32) -> i32;
+    pub fn GetSystemPowerStatus(status: *mut SYSTEM_POWER_STATUS) -> i32;
+    pub fn GetWindowsDirectoryW(buffer: *mut u16, length: u32) -> u32;
     pub fn GetSystemDirectoryW(buffer: *mut u16, length: u32) -> u32;
 }
 
@@ -161,6 +176,12 @@ extern "system" {
     pub fn PdhGetFormattedCounterValue(counter: Handle, format: u32, kind: *mut u32, value: *mut PDH_VALUE) -> u32;
     pub fn PdhGetFormattedCounterArrayW(counter: Handle, format: u32, bytes: *mut u32, count: *mut u32, items: *mut c_void) -> u32;
     pub fn PdhCloseQuery(query: Handle) -> u32;
+}
+
+#[link(name = "iphlpapi")]
+extern "system" {
+    pub fn GetIfTable2(table: *mut *mut c_void) -> u32;
+    pub fn FreeMibTable(table: *mut c_void);
 }
 
 #[link(name = "ntdll")]

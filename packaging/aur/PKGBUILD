@@ -1,0 +1,30 @@
+# Maintainer: KumarRoushan9234
+pkgname=vitals-hwbar
+pkgver=2.0.0
+pkgrel=1
+pkgdesc='Tiny always-on-top widget for CPU, GPU, RAM, network, disk and battery'
+arch=(x86_64 aarch64)
+url=https://github.com/KumarRoushan9234/Vitals
+license=(MIT)
+depends=(glibc gcc-libs fontconfig)
+makedepends=(cargo)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP) # run updpkgsums once the release is out
+
+build() {
+    cd "Vitals-$pkgver/rust"
+    cargo build --release --locked
+}
+
+check() {
+    cd "Vitals-$pkgver/rust"
+    cargo test --release --locked --lib
+}
+
+package() {
+    cd "Vitals-$pkgver"
+    install -Dm755 rust/target/release/vitals "$pkgdir/usr/bin/vitals-hwbar"
+    install -Dm644 assets/vitals.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/vitals-hwbar.png"
+    install -Dm644 packaging/linux/vitals-hwbar.desktop "$pkgdir/usr/share/applications/vitals-hwbar.desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

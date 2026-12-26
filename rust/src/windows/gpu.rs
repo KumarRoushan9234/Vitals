@@ -1,5 +1,6 @@
-//! The main graphics card, read the way Task Manager does: straight from Windows, with no vendor library.
+//! The graphics cards, read the way Task Manager does: straight from Windows, with no vendor library.
 //! Offsets follow d3dkmthk.h on 64-bit Windows.
+use crate::win::narrow;
 use std::time::Instant;
 
 const STATISTICS_WORDS: usize = 101; // 808 bytes
@@ -9,6 +10,7 @@ const ADAPTER: u32 = 0;
 const SEGMENT: u32 = 3;
 const NODE: u32 = 5;
 const SEGMENT_SIZE_INFO: u32 = 3;
+const REGISTRY_INFO: u32 = 8;
 const ADAPTER_TYPE_INFO: u32 = 15;
 const PERF_DATA_INFO: u32 = 62;
 const CAN_RENDER: u32 = 1;
@@ -31,6 +33,40 @@ extern "system" {
 fn query<T>(handle: u32, kind: u32, data: &mut T) -> bool {
     let query = AdapterQuery { handle, kind, data: (data as *mut T).cast(), size: std::mem::size_of::<T>() as u32 };
     unsafe { D3DKMTQueryAdapterInfo(&query) == 0 }
+}
+
+// Every real graphics card, the one with the most memory of its own first: that is the discrete card when
+// there is one. Handles that are not wanted must be closed.
+fn cards() -> Vec<(AdapterInfo, String, u64)> {
+    let mut adapters = [AdapterInfo::default(); 16];
+    let mut list = AdapterList { count: adapters.len() as u32, adapters: adapters.as_mut_ptr() };
+    if unsafe { D3DKMTEnumAdapters2(&mut list) } != 0 { return Vec::new(); }
+    let mut cards = Vec::new();
+    for adapter in &adapters[..(list.count as usize).min(adapters.len())] {
+        let mut kind = 0u32;
+        let mut sizes = [0u64; 3];
+        let mut names = [0u16; 4 * 260]; // the card's name, then three we do not need
+        let real = query(adapter.handle, ADAPTER_TYPE_INFO, &mut kind)
+            && kind & CAN_RENDER != 0 && kind & IS_SOFTWARE == 0
+            && query(adapter.handle, SEGMENT_SIZE_INFO, &mut sizes);
+        if !real { close(adapter); continue; }
+        query(adapter.handle, REGISTRY_INFO, &mut names);
+        cards.push((*adapter, narrow(&names[..260]).replace("(TM)", ""), sizes[0]));
+    }
+    cards.sort_by_key(|&(_, _, memory)| std::cmp::Reverse(memory));
+    cards
+}
+
+fn close(adapter: &AdapterInfo) { unsafe { D3DKMTCloseAdapter(&adapter.handle); } }
+
+/// The names to choose from, the default one first.
+pub fn names() -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for (adapter, name, _) in cards() {
+        close(&adapter);
+        if !name.is_empty() && !names.contains(&name) { names.push(name); }
+    }
+    names
 }
 
 // One statistics record; `id` picks the engine or memory segment.
@@ -66,27 +102,12 @@ pub struct Gpu {
 }
 
 impl Gpu {
-    // The adapter with the most memory of its own, which is the discrete card when there is one.
-    pub fn open() -> Option<Gpu> {
-        let mut adapters = [AdapterInfo::default(); 16];
-        let mut list = AdapterList { count: adapters.len() as u32, adapters: adapters.as_mut_ptr() };
-        if unsafe { D3DKMTEnumAdapters2(&mut list) } != 0 { return None; }
-        let found = &adapters[..(list.count as usize).min(adapters.len())];
-
-        let best = found.iter().enumerate().filter_map(|(index, adapter)| {
-            let mut kind = 0u32;
-            let mut sizes = [0u64; 3];
-            let real = query(adapter.handle, ADAPTER_TYPE_INFO, &mut kind)
-                && kind & CAN_RENDER != 0 && kind & IS_SOFTWARE == 0
-                && query(adapter.handle, SEGMENT_SIZE_INFO, &mut sizes);
-            real.then_some((index, sizes[0]))
-        }).max_by_key(|&(_, memory)| memory);
-
-        for (index, adapter) in found.iter().enumerate() {
-            if best.is_none_or(|(chosen, _)| chosen != index) { unsafe { D3DKMTCloseAdapter(&adapter.handle); } }
-        }
-        let (index, memory_total) = best?;
-        let adapter = found[index];
+    /// The named card, or the first when it is gone or none was named.
+    pub fn open(wanted: Option<&str>) -> Option<Gpu> {
+        let cards = cards();
+        let chosen = cards.iter().position(|(_, name, _)| Some(name.as_str()) == wanted).unwrap_or(0);
+        for (index, (adapter, _, _)) in cards.iter().enumerate() { if index != chosen { close(adapter); } }
+        let &(adapter, _, memory_total) = cards.get(chosen)?;
         let record = Statistics::query(ADAPTER, adapter.luid, 0)?;
         let (segments, nodes) = (record.int(0), record.int(4));
         Some(Gpu { handle: adapter.handle, luid: adapter.luid, segments, last_busy: vec![0; nodes as usize],
@@ -96,7 +117,7 @@ impl Gpu {
     /// None means the handle has gone stale, so open again.
     pub fn read(&mut self) -> Option<Now> {
         let mut perf = [0u64; 8]; // D3DKMT_ADAPTER_PERFDATA; the temperature is its last field but one
-        if !query(self.handle, PERF_DATA_INFO, &mut perf) { return None; }
+        let mut answered = query(self.handle, PERF_DATA_INFO, &mut perf); // some cards have no temperature to give
         let deci_degrees = perf[7] as u32;
         let temp = (deci_degrees > 0).then(|| ((deci_degrees + 5) / 10) as i32);
 
@@ -105,15 +126,17 @@ impl Gpu {
         self.clock = Some(Instant::now());
         let mut busiest = 0.0f64;
         // Asking about an engine costs time and most are never used, so look at those only now and then.
-        let sweep = self.reads % SWEEP_EVERY == 0;
+        let sweep = self.reads.is_multiple_of(SWEEP_EVERY);
         self.reads = self.reads.wrapping_add(1);
         for (node, last) in self.last_busy.iter_mut().enumerate() {
             if *last == 0 && !sweep { continue; }
             let Some(record) = Statistics::query(NODE, self.luid, node as u32) else { continue };
+            answered = true;
             let busy = record.long(0);
             if elapsed > 0.0 { busiest = busiest.max((busy.wrapping_sub(*last) as i64).max(0) as f64 / elapsed); }
             *last = busy;
         }
+        if !answered { return None; }
         let percent = (elapsed > 0.0).then(|| (100.0 * busiest).round().min(100.0) as i32);
 
         let memory_used = (0..self.segments)

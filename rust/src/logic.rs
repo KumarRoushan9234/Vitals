@@ -1,4 +1,5 @@
-//! Everything that needs no Windows: settings, placement, heat and ranking.
+//! Everything that needs no operating system: settings, placement, heat and ranking.
+use crate::reading::Metrics;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point { pub x: i32, pub y: i32 }
@@ -17,20 +18,25 @@ impl Rect {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub free: Option<Point>,   // where the user dragged it; None means the bottom right corner
     pub pinned: Option<Point>, // set while the position is locked; it then cannot be dragged
     pub click_through: bool,
     pub vertical: bool,
     pub mini: bool,
-    pub startup: bool,         // start with Windows, unless turned off
+    pub startup: bool,         // start with the computer, unless turned off
     pub opacity: i32,
+    pub show: Metrics,
+    pub alert: bool,           // say so when the graphics card stays too hot
+    pub shortcut: bool,        // a key combination that shows and hides it
+    pub gpu: Option<String>,   // the chosen graphics card; None means the one with the most memory
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { free: None, pinned: None, click_through: false, vertical: false, mini: false, startup: true, opacity: 100 }
+        Settings { free: None, pinned: None, click_through: false, vertical: false, mini: false, startup: true, opacity: 100,
+                   show: Metrics::default(), alert: false, shortcut: false, gpu: None }
     }
 }
 
@@ -47,6 +53,10 @@ impl Settings {
                 "startup" => settings.startup = value != "0",
                 // Never below 30: an invisible widget could not be found again.
                 "opacity" => if let Ok(percent) = value.parse::<i32>() { settings.opacity = percent.clamp(30, 100) },
+                "show" => settings.show = Metrics::parse(value),
+                "alert" => settings.alert = value == "1",
+                "shortcut" => settings.shortcut = value == "1",
+                "gpu" => settings.gpu = (!value.is_empty()).then(|| value.to_string()),
                 "free" => settings.free = parse_point(value),
                 "pinned" => settings.pinned = parse_point(value),
                 _ => {}
@@ -60,8 +70,10 @@ impl Settings {
         for (name, point) in [("free", self.free), ("pinned", self.pinned)] {
             if let Some(p) = point { text += &format!("{name}={},{}\n", p.x, p.y) }
         }
-        text + &format!("clickThrough={}\nmini={}\nstartup={}\nvertical={}\nopacity={}\n", self.click_through as u8,
-                        self.mini as u8, self.startup as u8, self.vertical as u8, self.opacity)
+        if let Some(gpu) = &self.gpu { text += &format!("gpu={gpu}\n"); }
+        text + &format!("clickThrough={}\nmini={}\nstartup={}\nvertical={}\nopacity={}\nshow={}\nalert={}\nshortcut={}\n",
+                        self.click_through as u8, self.mini as u8, self.startup as u8, self.vertical as u8, self.opacity,
+                        self.show.serialize(), self.alert as u8, self.shortcut as u8)
     }
 }
 
@@ -95,21 +107,28 @@ pub fn room(screen: Rect, taskbar: Rect, fullscreen: bool) -> Rect {
     room
 }
 
-pub fn choose(settings: &Settings, all: Rect, screen: Rect, taskbar: Rect, fullscreen: bool,
-              w: i32, h: i32, gap: i32) -> Point {
+/// Writes the whole file beside the old one and swaps them, so a crash part way cannot lose the settings.
+pub fn save(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let fresh = path.with_extension("new");
+    let mut file = std::fs::File::create(&fresh)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&fresh, path)
+}
+
+/// `screen` is the one the widget belongs on, and `taskbar` the one on that screen.
+pub fn choose(settings: &Settings, screen: Rect, taskbar: Rect, fullscreen: bool, w: i32, h: i32, gap: i32) -> Point {
     // Always keep a gap from the taskbar, and from the bottom edge that reveals a hidden one.
     let room = room(screen, taskbar, fullscreen);
     let corner = Point { x: room.right() - w - gap, y: room.bottom() - h - gap };
     let Some(chosen) = settings.pinned.or(settings.free) else { return corner };
-    let mut point = keep(chosen, w, h, all);
-    let on_screen = point.x < screen.right() && point.x + w > screen.x
-        && point.y < screen.bottom() && point.y + h > screen.y;
-    if on_screen {
-        if room.x > screen.x { point.x = point.x.max(room.x + gap); }
-        if room.right() < screen.right() { point.x = point.x.min(corner.x); }
-        if room.y > screen.y { point.y = point.y.max(room.y + gap); }
-        point.y = point.y.min(corner.y);
-    }
+    let mut point = keep(chosen, w, h, screen);
+    if room.x > screen.x { point.x = point.x.max(room.x + gap); }
+    if room.right() < screen.right() { point.x = point.x.min(corner.x); }
+    if room.y > screen.y { point.y = point.y.max(room.y + gap); }
+    point.y = point.y.min(corner.y);
     point
 }
 
@@ -146,6 +165,36 @@ pub fn heat(load: Option<i32>, calm_load: i32, temp: Option<i32>) -> f64 {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
+
+pub const ACCENT: Rgb = Rgb(32, 178, 140);
+pub const WARM: Rgb = Rgb(214, 140, 20);
+pub const HOT: Rgb = Rgb(232, 72, 72);
+
+pub struct Palette {
+    pub back: Rgb,
+    pub text: Rgb,
+    pub dim: Rgb,
+    pub hover: Rgb,
+    pub line: Rgb,
+    pub heat_back: Rgb, // what a cell turns into at full heat
+    pub hot_text: Rgb,
+}
+
+impl Palette {
+    pub fn new(light: bool) -> Palette {
+        let pick = |l: Rgb, d: Rgb| if light { l } else { d };
+        let gray = |v: u8| Rgb(v, v, v);
+        Palette {
+            back: pick(gray(246), gray(32)),
+            text: pick(gray(20), gray(240)),
+            dim: pick(gray(105), gray(150)),
+            hover: pick(gray(230), gray(52)),
+            line: pick(gray(220), gray(58)),
+            heat_back: pick(Rgb(240, 140, 130), Rgb(128, 22, 22)),
+            hot_text: pick(Rgb(70, 0, 0), Rgb(255, 222, 210)),
+        }
+    }
+}
 
 pub fn mix(from: Rgb, to: Rgb, amount: f64) -> Rgb {
     let t = amount.clamp(0.0, 1.0);
@@ -201,7 +250,7 @@ mod tests {
     const HIDDEN: Rect = Rect::new(0, 1078, 1920, 48);
 
     fn at(settings: Settings, taskbar: Rect, fullscreen: bool) -> (i32, i32) {
-        let p = choose(&settings, SCREEN, SCREEN, taskbar, fullscreen, 210, 36, 10);
+        let p = choose(&settings, SCREEN, taskbar, fullscreen, 210, 36, 10);
         (p.x, p.y)
     }
 
@@ -234,6 +283,28 @@ mod tests {
     }
 
     #[test]
+    fn each_screen_has_its_own_taskbar() {
+        let left = Rect::new(-2560, -200, 2560, 1440);
+        let bar = Rect::new(-2560, 1192, 2560, 48);
+        let at = |settings: Settings, bar| { let p = choose(&settings, left, bar, false, 210, 36, 10); (p.x, p.y) };
+        assert_eq!(at(free(-300, 1230), bar), (-300, 1146), "above the taskbar of a second screen");
+        assert_eq!(at(free(-300, 1230), Rect::default()), (-300, 1194), "a second screen without one");
+        assert_eq!(at(free(-100, 500), bar), (-210, 500), "not cut in half between two screens");
+        assert_eq!(at(Settings::default(), bar), (-220, 1146));
+    }
+
+    #[test]
+    fn settings_are_swapped_in_whole() {
+        let path = std::env::temp_dir().join(format!("vitals-save-{}.txt", std::process::id()));
+        save(&path, "first").unwrap();
+        save(&path, "second").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "second");
+        assert!(!path.with_extension("new").exists(), "nothing left behind");
+        std::fs::remove_file(&path).unwrap();
+        assert!(save(&std::env::temp_dir().join("no-such-folder/x.txt"), "x").is_err());
+    }
+
+    #[test]
     fn unfolding_stays_on_screen() {
         let area = Rect::new(0, 0, 1920, 1000);
         assert_eq!(unfold_top(true, Rect::new(0, 500, 340, 400), 500, area), 400, "above: grows upwards");
@@ -258,12 +329,14 @@ mod tests {
     #[test]
     fn settings_file() {
         let full = Settings { free: Some(Point { x: -3, y: 4 }), pinned: Some(Point { x: 5, y: 6 }),
-                              click_through: true, vertical: true, mini: true, startup: false, opacity: 70 };
+                              click_through: true, vertical: true, mini: true, startup: false, opacity: 70,
+                              show: Metrics::parse("cpu,battery"), alert: true, shortcut: true,
+                              gpu: Some("AMD Radeon 610M".into()) };
         assert_eq!(Settings::parse(&full.serialize()), full);
         assert_eq!(Settings::parse("free=1\nclickThrough=yes\n=\nfree=99999999999,1\nhello"), Settings::default());
         assert_eq!(Settings::parse("opacity=0").opacity, 30);
         assert_eq!(Settings::parse("opacity=500").opacity, 100);
-        assert_eq!(Settings::parse("opacity=70\r\nmini=1\r\n").mini, true, "Windows line ends");
+        assert!(Settings::parse("opacity=70\r\nmini=1\r\n").mini, "Windows line ends");
     }
 
     #[test]

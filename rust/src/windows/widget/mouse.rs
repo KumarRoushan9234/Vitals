@@ -6,9 +6,9 @@ pub(super) struct Drag { offset: (i32, i32), moved: bool, focus_before: Handle }
 pub(super) fn mouse_down(x: i32, y: i32) {
     let Some(window) = with(|app| {
         app.panel_was_open = app.panel.is_some();
-        let button = app.close_area().contains(x, y) || app.minimise_area().contains(x, y)
-            || app.grip_area().contains(x, y);
-        (app.settings.pinned.is_none() && !button).then_some(app.window)
+        let button = app.face.close_area().contains(x, y) || app.face.minimise_area().contains(x, y)
+            || app.face.grip_area().contains(x, y);
+        (app.face.settings.pinned.is_none() && !button).then_some(app.window)
     }).flatten() else { return };
     // Only the foreground window can capture the mouse; without this a fast drag slips off.
     let focus_before = unsafe { GetForegroundWindow() };
@@ -18,8 +18,8 @@ pub(super) fn mouse_down(x: i32, y: i32) {
 
 pub(super) fn mouse_move(window: Handle) {
     let (hover_started, target) = with(|app| {
-        let started = !app.hovered;
-        app.hovered = true;
+        let started = !app.face.hovered;
+        app.face.hovered = true;
         let mut cursor = POINT::default();
         unsafe { GetCursorPos(&mut cursor); }
         let now = ui::window_rect(app.window);
@@ -52,14 +52,14 @@ pub(super) fn mouse_up(window: Handle, x: i32, y: i32) {
         let popup = if app.panel.is_some() || !app.panel_was_open { Click::Panel } else { Click::Nothing };
         match drag {
             Some(drag) if drag.moved => {
-                app.settings.free = Some(here);
+                app.face.settings.free = Some(here);
                 app.save();
                 Click::Dropped(drag.focus_before)
             }
-            _ if app.grip_area().contains(x, y) => popup,
-            _ if app.close_area().contains(x, y) => Click::Close,
-            _ if app.minimise_area().contains(x, y) => Click::Minimise,
-            _ if app.settings.mini => Click::Restore,
+            _ if app.face.grip_area().contains(x, y) => popup,
+            _ if app.face.close_area().contains(x, y) => Click::Close,
+            _ if app.face.minimise_area().contains(x, y) => Click::Minimise,
+            _ if app.face.settings.mini => Click::Restore,
             _ => popup,
         }
     });

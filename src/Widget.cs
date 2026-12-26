@@ -189,7 +189,14 @@ namespace Vitals
 
         private void SaveSettings()
         {
-            try { File.WriteAllText(settingsPath, settings.Serialize()); }
+            // Written beside the old file and swapped in, so a crash part way cannot lose the settings.
+            string fresh = settingsPath + ".new";
+            try
+            {
+                File.WriteAllText(fresh, settings.Serialize());
+                if (File.Exists(settingsPath)) File.Replace(fresh, settingsPath, null);
+                else File.Move(fresh, settingsPath);
+            }
             catch (IOException error) { ReportSaveError(error.Message); }
             catch (UnauthorizedAccessException error) { ReportSaveError(error.Message); }
         }

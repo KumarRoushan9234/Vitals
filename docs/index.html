@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Vitals: CPU, GPU and RAM in the corner of your screen</title>
-<meta name="description" content="A tiny Windows widget showing CPU, GPU and RAM. Free, offline, made for the love of the game.">
+<meta name="description" content="A tiny widget for Windows and Linux showing CPU, GPU and RAM. Free, no account, made for the love of the game.">
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -167,17 +167,20 @@ section { padding-top: 112px; }
 .popup .foot { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--w-edge); color: var(--w-dim); font-size: 13px; }
 
 figure figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; }
-.pair { display: grid; grid-template-columns: minmax(0, 920fr) minmax(0, 1280fr); gap: 16px; align-items: start; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.pair.more { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-top: 24px; }
+img.plain { max-width: 392px; margin-inline: auto; }
 
 .compare { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .compare th, .compare td { padding: 16px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .compare thead th { font-size: 22px; letter-spacing: -.02em; }
 .compare tbody th { font-weight: 500; color: var(--dim); width: 24%; }
 .compare td { width: 38%; }
-.compare .button { width: 100%; }
+.compare .button { width: 100%; margin-bottom: 8px; }
 
 .code { display: flex; align-items: center; gap: 12px; max-width: 760px; margin: 0 auto; padding: 12px 12px 12px 20px;
   border-radius: var(--radius); background: var(--w-bg); color: var(--w-text); text-align: left; }
+#install h3 { max-width: 760px; margin: 24px auto 8px; }
 .code code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/1.5 var(--mono); }
 .code .button { padding: 8px 16px; font-size: 14px; }
 
@@ -198,7 +201,7 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
 .js .reveal.seen { opacity: 1; transform: none; }
 
 @media (max-width: 960px) {
-  .split, .pair { grid-template-columns: minmax(0, 1fr); }
+  .split, .pair, .pair.more { grid-template-columns: minmax(0, 1fr); }
   .samples { grid-template-columns: minmax(0, 1fr); }
   .shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -234,7 +237,6 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
   <symbol id="i-chip" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></symbol>
-  <symbol id="i-fan" viewBox="0 0 24 24"><path d="M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 10.5C9 8 9.5 3.5 13 3.5s3.5 5-1 7M13.5 12c2.5-3 7-2.500 7 1s-5 3.500-7-1M12 13.5c3 2.500 2.500 7-1 7s-3.500-5 1-7M10.5 12c-2.5 3-7 2.500-7-1s5-3.500 7 1"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7.5 9.5 10 12l-2.500 2.500M12.500 15h4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
@@ -244,9 +246,9 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
   <nav class="nav" aria-label="Main">
     <a class="brand" href="#top"><img src="img/icon.png" width="28" height="28" alt="">Vitals</a>
     <a class="link hide" href="#uses"><svg class="icon" aria-hidden="true"><use href="#i-uses"/></svg>Uses</a>
-    <a class="link hide" href="#which"><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg>Rust or C#</a>
+    <a class="link hide" href="#which"><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg>Downloads</a>
     <a class="link" href="https://github.com/KumarRoushan9234/Vitals"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span>Source</span></a>
-    <a class="button primary" href="#which"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+    <a class="button primary" href="#install"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install</a>
   </nav>
 </div>
 
@@ -257,8 +259,8 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
     <p>CPU, GPU and RAM in one tiny box.</p>
     <p class="love">Made for the love of the game.</p>
     <div class="actions">
-      <a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Rust version</a>
-      <a class="button" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>C# version</a>
+      <a class="button primary" href="#install"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>Install with one line</a>
+      <a class="button" href="#which"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Downloads</a>
     </div>
 
     <div class="demo">
@@ -285,6 +287,25 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
 </div>
 
 <main>
+  <section id="install">
+    <div class="wrap reveal">
+      <div class="lede">
+        <h2>Install it</h2>
+        <p>No admin password. The download is checked before anything runs.</p>
+      </div>
+      <h3>Windows, in PowerShell</h3>
+      <div class="code">
+        <code>irm https://kumarroushan9234.github.io/Vitals/install.ps1 | iex</code>
+        <button type="button" class="button" data-copy><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+      </div>
+      <h3>Linux, in a terminal</h3>
+      <div class="code">
+        <code>curl -fsSL https://kumarroushan9234.github.io/Vitals/install.sh | sh</code>
+        <button type="button" class="button" data-copy><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+      </div>
+    </div>
+  </section>
+
   <section id="uses">
     <div class="wrap reveal">
       <div class="lede">
@@ -308,7 +329,7 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
     <div class="wrap reveal">
       <div class="lede">
         <h2>It blushes when it works hard</h2>
-        <p>No alerts and no sounds. The color tells you.</p>
+        <p>No sounds. The color tells you, and a warning only if you ask for one.</p>
       </div>
       <div class="samples">
         <div class="sample">
@@ -356,9 +377,10 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
           <p>Click the widget and it tells you. Try sorting the demo.</p>
         </div>
         <ul class="facts">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>The ten hungriest apps, their processes added up</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Processor, graphics cards, memory and Windows version</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One click to Task Manager, and every setting</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>The ten hungriest apps, their processes added up, and a way to end one</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>A minute of graphs, with the highest values</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Your hardware, the task manager, and every setting</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One click to update from GitHub. It goes online only when you ask</li>
         </ul>
       </div>
       <div class="popup">
@@ -441,11 +463,15 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
     <div class="wrap reveal">
       <div class="lede">
         <h2>And here it is for real</h2>
-        <p>Screenshots from a busy laptop. It follows your Windows theme.</p>
+        <p>Drawn by the app itself, with sample readings. It follows your light or dark theme.</p>
       </div>
       <div class="pair">
-        <figure><a href="img/hero.png"><img src="img/hero.png" width="920" height="1064" loading="lazy" alt="The widget and its popup in the dark theme"></a><figcaption>Dark theme, under full load</figcaption></figure>
-        <figure><a href="img/light.png"><img src="img/light.png" width="1280" height="1064" loading="lazy" alt="The widget and its popup in the light theme"></a><figcaption>Light theme</figcaption></figure>
+        <figure><a href="img/hero.png"><img src="img/hero.png" width="920" height="906" loading="lazy" alt="The widget and its popup in the dark theme"></a><figcaption>Dark theme</figcaption></figure>
+        <figure><a href="img/light.png"><img src="img/light.png" width="920" height="906" loading="lazy" alt="The widget and its popup in the light theme"></a><figcaption>Light theme</figcaption></figure>
+      </div>
+      <div class="pair more">
+        <figure><a href="img/panels.png"><img src="img/panels.png" width="1220" height="1241" loading="lazy" alt="Popups with every graph, and with the settings open"></a><figcaption>Seven readings to pick from, on Windows</figcaption></figure>
+        <figure><a href="img/linux.png"><img class="plain" src="img/linux.png" width="392" height="498" loading="lazy" alt="Vitals on GNOME with its popup open"></a><figcaption>On GNOME</figcaption></figure>
       </div>
     </div>
   </section>
@@ -453,37 +479,22 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
   <section id="which">
     <div class="wrap reveal">
       <div class="lede">
-        <h2>Rust or C#?</h2>
-        <p>Same look, same features. Pick by what matters to you.</p>
+        <h2>Downloads</h2>
+        <p>The Rust version has everything. The C# one is the original: CPU, GPU and RAM.</p>
       </div>
       <table class="compare">
         <thead><tr><td></td><th scope="col">Rust</th><th scope="col">C#</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Get it if</th><td>It runs all day and you want the lightest one. Start here.</td><td>You want the smaller download, or to tinker with the code.</td></tr>
+          <tr><th scope="row">Runs on</th><td>Windows and Linux</td><td>Windows</td></tr>
+          <tr><th scope="row">Get it if</th><td>You are not sure. Start here.</td><td>You want the smaller download, or only three readings.</td></tr>
           <tr><th scope="row">Memory in use</th><td>About 5 MB</td><td>About 10 MB</td></tr>
-          <tr><th scope="row">Installer size</th><td>About 370 KB</td><td>About 90 KB</td></tr>
-          <tr><th scope="row">Needs</th><td>Nothing extra</td><td>The .NET Framework that Windows already has</td></tr>
-          <tr><th scope="row">To build it</th><td>Install Rust first</td><td>Nothing to install</td></tr>
+          <tr><th scope="row">Installer size</th><td>About 500 KB</td><td>About 90 KB</td></tr>
           <tr><th scope="row"></th>
-            <td><a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Get Rust</a></td>
-            <td><a class="button" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Get C#</a></td></tr>
+            <td><a class="button primary" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsRustSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Windows</a>
+              <a class="button" href="https://github.com/KumarRoushan9234/Vitals/releases/latest"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Linux</a></td>
+            <td><a class="button" href="https://github.com/KumarRoushan9234/Vitals/releases/latest/download/VitalsSetup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Windows</a></td></tr>
         </tbody>
       </table>
-    </div>
-  </section>
-
-  <section id="next">
-    <div class="wrap reveal">
-      <div class="lede">
-        <h2>What’s next</h2>
-        <p>I’m working on these now. Neither is ready yet.</p>
-      </div>
-      <ul class="uses">
-        <li><div class="badge"><svg class="icon" aria-hidden="true"><use href="#i-fan"/></svg></div>
-          <div><h3>Fan and temperature control</h3><p>Not just watching the heat, but doing something about it.</p></div></li>
-        <li><div class="badge"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></div>
-          <div><h3>A Linux version</h3><p>The same tiny box, beyond Windows.</p></div></li>
-      </ul>
     </div>
   </section>
 
@@ -491,7 +502,7 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
     <div class="wrap reveal">
       <div class="lede">
         <h2>Build it yourself</h2>
-        <p>Get the source, quit Vitals and run one line.</p>
+        <p>Get the source, quit Vitals and run one line. This one is for Windows.</p>
       </div>
       <div class="code">
         <code>powershell -ExecutionPolicy Bypass -File build.ps1</code>
@@ -503,7 +514,7 @@ footer a { display: inline-flex; align-items: center; gap: 8px; }
 
 <footer>
   <div class="wrap">
-    <p>For 64-bit Windows 10 and 11. Free and not signed, so Windows may warn you the first time. Made and tested on one Windows 11 laptop. No CPU temperature or fan speed.</p>
+    <p>For 64-bit Windows 10 and 11, and Linux on x86_64 and ARM64. Free, MIT licensed. The Windows installers are not signed, so Windows may warn you the first time. Made and tested on one Windows 11 laptop; Linux tested on virtual desktops only.</p>
     <a href="https://github.com/KumarRoushan9234/Vitals"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Source on GitHub</a>
   </div>
 </footer>
@@ -621,10 +632,10 @@ document.querySelector('.popup thead').addEventListener('click', ({ target }) =>
   button.parentElement.setAttribute('aria-sort', 'descending');
 });
 
-document.querySelector('[data-copy]').addEventListener('click', async ({ currentTarget }) => {
+for (const copy of document.querySelectorAll('[data-copy]')) copy.addEventListener('click', async ({ currentTarget }) => {
   const label = currentTarget.querySelector('span');
   try {
-    await navigator.clipboard.writeText(document.querySelector('.code code').textContent);
+    await navigator.clipboard.writeText(currentTarget.previousElementSibling.textContent);
     label.textContent = 'Copied';
   } catch {
     label.textContent = 'Select and copy';

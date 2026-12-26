@@ -15,9 +15,9 @@ if ($LASTEXITCODE) { throw 'installer build failed' }
 $cargo = "$env:USERPROFILE\.cargo\bin\cargo.exe"
 if (Test-Path $cargo) {
     Push-Location rust
-    & $cargo test --release --offline --quiet -- --test-threads=1
+    & $cargo test --release --locked --quiet -- --test-threads=1
     if ($LASTEXITCODE) { throw 'Rust tests failed' }
-    & $cargo build --release --offline --quiet
+    & $cargo build --release --locked --quiet
     if ($LASTEXITCODE) { throw 'Rust build failed' }
     Pop-Location
     # The same installer, carrying the Rust exe instead.
