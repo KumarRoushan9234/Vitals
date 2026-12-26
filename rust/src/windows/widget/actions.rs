@@ -101,14 +101,15 @@ pub(crate) fn set_alert(on: bool) {
     unsafe { if on || !hidden { SetTimer(window, READ, READ_MS, null()); } else { KillTimer(window, READ); } }
 }
 
-/// Ctrl+Alt+Shift+V. Stays off when another app already has it.
+/// Alt+` (the key above Tab). Stays off when another app already has it.
 pub(crate) fn set_shortcut(on: bool) {
-    const KEYS: u32 = 0x1 | 0x2 | 0x4 | 0x4000; // Alt, Ctrl, Shift, and no repeats while held
+    const KEYS: u32 = 0x1 | 0x4000; // Alt, and no repeats while held
+    const BACKTICK: u32 = 0xC0; // VK_OEM_3
     let Some(window) = with(|app| app.window) else { return };
     unsafe { UnregisterHotKey(window, 1); }
-    let taken = on && unsafe { RegisterHotKey(window, 1, KEYS, 'V' as u32) } == 0;
+    let taken = on && unsafe { RegisterHotKey(window, 1, KEYS, BACKTICK) } == 0;
     with(|app| { app.face.settings.shortcut = on && !taken; app.save(); });
-    if taken { tray(window, 1, Some("Another app already uses Ctrl+Alt+Shift+V.")); }
+    if taken { tray(window, 1, Some("Another app already uses Alt+`.")); }
 }
 
 pub(crate) fn set_opacity(percent: i32) {

@@ -8,7 +8,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Vitals Setup")]
 [assembly: AssemblyProduct("Vitals")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 
 namespace VitalsSetup
 {
@@ -98,7 +98,7 @@ namespace VitalsSetup
             {
                 entry.SetValue("DisplayName", "Vitals HWBar");
                 entry.SetValue("Publisher", "KumarRoushan9234");
-                entry.SetValue("DisplayVersion", "2.0.0");
+                entry.SetValue("DisplayVersion", "2.0.1");
                 entry.SetValue("DisplayIcon", App);
                 entry.SetValue("InstallLocation", Folder);
                 entry.SetValue("UninstallString", "\"" + Remover + "\" /uninstall");

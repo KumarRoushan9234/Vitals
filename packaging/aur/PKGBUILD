@@ -1,6 +1,6 @@
 # Maintainer: KumarRoushan9234
 pkgname=vitals-hwbar
-pkgver=2.0.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc='Tiny always-on-top widget for CPU, GPU, RAM, network, disk and battery'
 arch=(x86_64 aarch64)

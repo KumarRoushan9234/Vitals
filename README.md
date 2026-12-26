@@ -96,7 +96,7 @@ Wide, tall, tiny, or see-through like a polite ghost.
 | Glue it to one spot | **Settings**, **Lock position** (it still hops up out of the taskbar's way) |
 | Click right through it | **Settings**, **Click-through**. Everything passes through except the small **⋯**, which opens the popup |
 | Have it there every morning | Nothing to do: it starts when you log in. Turn that off in **Settings** |
-| Hide it with the keyboard | Windows: turn on **Settings**, **Hide and show with Ctrl+Alt+Shift+V**. Linux: give `vitals-hwbar --toggle` a shortcut in your desktop's settings |
+| Hide it with the keyboard | Windows: turn on **Settings**, **Hide and show with Alt+`** (the key above Tab). Linux: give `vitals-hwbar --toggle` a shortcut in your desktop's settings |
 | Be told when it runs hot | **Settings**, **Warn when graphics stays hot** |
 | Pick the other graphics card | **Settings**, **Graphics card** (shown when there are two) |
 | Tuck it away | Hover and press ✕. Vitals keeps running: open Vitals again to bring it back (or click its tray icon on Windows) |

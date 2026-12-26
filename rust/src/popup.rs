@@ -46,7 +46,7 @@ impl Item {
             Item::Lock => "Lock position",
             Item::ClickThrough => "Click-through",
             Item::Alert => "Warn when graphics stays hot",
-            Item::Shortcut => "Hide and show with Ctrl+Alt+Shift+V",
+            Item::Shortcut => "Hide and show with Alt+`",
             Item::Startup => ui::STARTUP_LABEL,
             Item::Reset => "Reset position",
             Item::TaskManager => ui::TASK_MANAGER_LABEL,
